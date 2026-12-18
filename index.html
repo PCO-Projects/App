@@ -14,7 +14,8 @@
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
   html,body{margin:0;height:100%;background:#1f3a5f;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;overflow:hidden}
-  #app{position:fixed;inset:0;width:100%;height:100%;border:0;background:#f3f5f9;padding-top:env(safe-area-inset-top)}
+  html{height:100vh;height:-webkit-fill-available}
+  #app{position:fixed;top:0;left:0;width:100vw;height:100vh;height:100dvh;border:0;background:#f3f5f9;display:block}
   #splash{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;color:#cfe0f5;background:#1f3a5f;transition:opacity .35s}
   #splash img{width:96px;height:96px;border-radius:22px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
   #splash .spin{width:26px;height:26px;border:3px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;animation:r .8s linear infinite}
@@ -32,6 +33,9 @@
   const f = document.getElementById('app'), s = document.getElementById('splash'), o = document.getElementById('open');
   o.href = APP_URL;
   f.addEventListener('load', () => { s.style.opacity = 0; setTimeout(() => s.remove(), 400); });
+  // iPhone home-screen app: fill the whole screen (iOS can leave a strip at the bottom otherwise)
+  const fit = () => { const h = window.navigator.standalone ? Math.max(window.innerHeight, screen.height) : window.innerHeight; f.style.height = h + 'px'; };
+  fit(); window.addEventListener('resize', fit); window.addEventListener('orientationchange', () => setTimeout(fit, 300));
   f.src = APP_URL;
   setTimeout(() => { if (document.getElementById('splash')) o.style.display = 'block'; }, 8000);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
