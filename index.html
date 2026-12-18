@@ -2,13 +2,13 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
 <title>PCO Projects</title>
 <meta name="theme-color" content="#1f3a5f">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="PCO Projects">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -34,7 +34,8 @@
   o.href = APP_URL;
   f.addEventListener('load', () => { s.style.opacity = 0; setTimeout(() => s.remove(), 400); });
   // iPhone home-screen app: fill the whole screen (iOS can leave a strip at the bottom otherwise)
-  const fit = () => { const h = window.navigator.standalone ? Math.max(window.innerHeight, screen.height) : window.innerHeight; f.style.height = h + 'px'; };
+  // the status bar keeps its own strip at the top, so the app starts below it and fills the rest exactly
+  const fit = () => { f.style.height = window.innerHeight + 'px'; };
   fit(); window.addEventListener('resize', fit); window.addEventListener('orientationchange', () => setTimeout(fit, 300));
   f.src = APP_URL;
   setTimeout(() => { if (document.getElementById('splash')) o.style.display = 'block'; }, 8000);
