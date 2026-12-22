@@ -9,6 +9,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="PCO Projects">
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="preconnect" href="https://script.google.com">
+<link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+<link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -25,19 +28,29 @@
 </head>
 <body>
 <div id="splash"><img src="icon-192.png" alt="PCO Projects"><div class="spin"></div><a id="open" href="#" target="_blank" rel="noopener">Taking long? Open in the browser</a></div>
-<iframe id="app" title="PCO Projects" allow="clipboard-write"></iframe>
+<!-- the app starts loading here, before anything else on this page -->
+<iframe id="app" title="PCO Projects" allow="clipboard-write" src="https://script.google.com/macros/s/AKfycbz0tgz5ui4VUMsM3dsoqqfE0c2Xfcl53SF96zQLCNIuVQ2ylujDYalsMZGqfRkiQfrsMA/exec"></iframe>
 <script>
   // ▼▼ The web app link from Apps Script: Deploy › Manage deployments › Web app URL (ends with /exec)
   const APP_URL = 'https://script.google.com/macros/s/AKfycbz0tgz5ui4VUMsM3dsoqqfE0c2Xfcl53SF96zQLCNIuVQ2ylujDYalsMZGqfRkiQfrsMA/exec';
   // ▲▲
   const f = document.getElementById('app'), s = document.getElementById('splash'), o = document.getElementById('open');
   o.href = APP_URL;
-  f.addEventListener('load', () => { s.style.opacity = 0; setTimeout(() => s.remove(), 400); });
+  // the splash stays until the app says it is ready (no blank white page in between); at most 6 s after the page loads
+  const hide = () => { if (!s.isConnected) return; s.style.opacity = 0; setTimeout(() => s.remove(), 400); };
+  f.addEventListener('load', () => setTimeout(hide, 6000));
+  const fromGoogle = o => /(^|\.)googleusercontent\.com$|(^|\.)google\.com$/.test(new URL(o).hostname);
+  window.addEventListener('message', e => {
+    let ok = false; try { ok = fromGoogle(e.origin); } catch (x) {}
+    if (!ok || !e.data || typeof e.data !== 'object') return;
+    if (e.data.pcoReady) hide();
+    // number on the app icon = projects still to update for the new period
+    if (typeof e.data.pcoBadge === 'number') { try { e.data.pcoBadge > 0 ? navigator.setAppBadge(e.data.pcoBadge) : navigator.clearAppBadge(); } catch (x) {} }
+  });
   // iPhone home-screen app: fill the whole screen (iOS can leave a strip at the bottom otherwise)
   // the status bar keeps its own strip at the top, so the app starts below it and fills the rest exactly
   const fit = () => { f.style.height = window.innerHeight + 'px'; };
   fit(); window.addEventListener('resize', fit); window.addEventListener('orientationchange', () => setTimeout(fit, 300));
-  f.src = APP_URL;
   setTimeout(() => { if (document.getElementById('splash')) o.style.display = 'block'; }, 8000);
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
