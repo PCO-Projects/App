@@ -19,15 +19,20 @@
   html,body{margin:0;height:100%;background:#1f3a5f;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;overflow:hidden}
   html{height:100vh;height:-webkit-fill-available}
   #app{position:fixed;top:0;left:0;width:100vw;height:100vh;height:100dvh;border:0;background:#f3f5f9;display:block}
-  #splash{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;color:#cfe0f5;background:#1f3a5f;transition:opacity .35s}
+  #splash{position:fixed;inset:0;z-index:2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;color:#cfe0f5;background:#1f3a5f;transition:opacity .35s}
   #splash img{width:96px;height:96px;border-radius:22px;box-shadow:0 10px 30px rgba(0,0,0,.3)}
   #splash .spin{width:26px;height:26px;border:3px solid rgba(255,255,255,.25);border-top-color:#fff;border-radius:50%;animation:r .8s linear infinite}
   #splash a{color:#fff;font-size:13px;display:none}
+  #bell{position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:3;display:none;align-items:center;gap:10px;padding:12px 14px;border-radius:14px;background:#1f3a5f;color:#fff;font-size:14px;line-height:1.35;box-shadow:0 8px 28px rgba(0,0,0,.35);max-width:520px;margin:auto}
+  #bell span{flex:1}
+  #bell button{border:0;border-radius:10px;padding:10px 14px;font:inherit;font-weight:600;background:#fff;color:#1f3a5f}
+  #bell button.no{background:transparent;color:#cfe0f5;padding:10px 6px;font-weight:400}
   @keyframes r{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
 <div id="splash"><img src="icon-192.png" alt="PCO Projects"><div class="spin"></div><a id="open" href="#" target="_blank" rel="noopener">Taking long? Open in the browser</a></div>
+<div id="bell" role="dialog" aria-label="Alerts"><span>Get one morning alert here, only when something needs you?</span><button class="no" id="bellNo">Later</button><button id="bellYes">Allow</button></div>
 <!-- the app starts loading here, before anything else on this page -->
 <iframe id="app" title="PCO Projects" allow="clipboard-write" src="https://script.google.com/macros/s/AKfycbz0tgz5ui4VUMsM3dsoqqfE0c2Xfcl53SF96zQLCNIuVQ2ylujDYalsMZGqfRkiQfrsMA/exec"></iframe>
 <script>
@@ -44,9 +49,31 @@
     let ok = false; try { ok = fromGoogle(e.origin); } catch (x) {}
     if (!ok || !e.data || typeof e.data !== 'object') return;
     if (e.data.pcoReady) hide();
+    if (e.data.pcoPush && typeof e.data.pcoPush.key === 'string') alerts(e.data.pcoPush.key, e.source, e.origin);
     // number on the app icon = projects still to update for the new period
     if (typeof e.data.pcoBadge === 'number') { try { e.data.pcoBadge > 0 ? navigator.setAppBadge(e.data.pcoBadge) : navigator.clearAppBadge(); } catch (x) {} }
   });
+  // phone alerts: the app gives the public key, this page asks for permission once and hands the phone's address back to the app
+  const bell = document.getElementById('bell'), dev = /iPhone/.test(navigator.userAgent) ? 'iPhone' : /iPad/.test(navigator.userAgent) ? 'iPad' : /Android/.test(navigator.userAgent) ? 'Android' : 'Computer';
+  const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const raw = k => Uint8Array.from(atob(k.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice(0, (4 - k.length % 4) % 4)), c => c.charCodeAt(0));
+  async function subscribe(key, src, origin) {
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (sub && sub.options && sub.options.applicationServerKey && b64(sub.options.applicationServerKey) !== key) { await sub.unsubscribe(); sub = null; }
+    if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw(key) });
+    src.postMessage({ pcoSub: { endpoint: sub.endpoint, p256dh: b64(sub.getKey('p256dh')), auth: b64(sub.getKey('auth')), dev: dev } }, origin);
+  }
+  function alerts(key, src, origin) {
+    if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window) || Notification.permission === 'denied') return;
+    if (Notification.permission === 'granted') { subscribe(key, src, origin).catch(() => {}); return; }
+    let wait = 0; try { wait = Number(localStorage.getItem('pco_bell') || 0); } catch (x) {}
+    if (Date.now() < wait) return;
+    const later = d => { bell.style.display = 'none'; try { localStorage.setItem('pco_bell', Date.now() + d * 864e5); } catch (x) {} };
+    document.getElementById('bellNo').onclick = () => later(7);
+    document.getElementById('bellYes').onclick = () => Notification.requestPermission().then(p => { if (p === 'granted') { bell.style.display = 'none'; return subscribe(key, src, origin); } later(7); }).catch(() => later(1));
+    bell.style.display = 'flex';
+  }
   // iPhone home-screen app: fill the whole screen (iOS can leave a strip at the bottom otherwise)
   // the status bar keeps its own strip at the top, so the app starts below it and fills the rest exactly
   const fit = () => { f.style.height = window.innerHeight + 'px'; };
