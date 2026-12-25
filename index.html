@@ -49,10 +49,25 @@
     let ok = false; try { ok = fromGoogle(e.origin); } catch (x) {}
     if (!ok || !e.data || typeof e.data !== 'object') return;
     if (e.data.pcoReady) hide();
+    if (e.data.pcoStay && typeof e.data.pcoStay === 'object' && ours(e)) stay(e.data.pcoStay, e.source, e.origin);
     if (e.data.pcoPush && typeof e.data.pcoPush.key === 'string') alerts(e.data.pcoPush.key, e.source, e.origin);
     // number on the app icon = projects still to update for the new period
     if (typeof e.data.pcoBadge === 'number') { try { e.data.pcoBadge > 0 ? navigator.setAppBadge(e.data.pcoBadge) : navigator.clearAppBadge(); } catch (x) {} }
   });
+  // "Keep me signed in": a random key for this device (never the PIN); the server ends it after a time, on Sign out, or when the PIN changes.
+  // Only the app inside this page's own frame may ask for it: another page that opens this one gets nothing.
+  function ours(e) {
+    if (!/^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/.test(e.origin)) return false;
+    let w = e.source; for (let i = 0; w && i < 6; i++) { if (w === f.contentWindow) return true; if (w === w.parent) break; w = w.parent; }
+    return false;
+  }
+  function stay(m, src, origin) {
+    try {
+      if (m.drop) localStorage.removeItem('pco_stay');
+      else if (m.keep && typeof m.keep.n === 'string' && /^stay\.[0-9a-f.]{70,90}$/.test(m.keep.k)) localStorage.setItem('pco_stay', JSON.stringify({ n: m.keep.n, k: m.keep.k }));
+      else if (m.ask) src.postMessage({ pcoStay: JSON.parse(localStorage.getItem('pco_stay') || '{}') }, origin);
+    } catch (x) {}
+  }
   // phone alerts: the app gives the public key, this page asks for permission once and hands the phone's address back to the app
   const bell = document.getElementById('bell'), dev = /iPhone/.test(navigator.userAgent) ? 'iPhone' : /iPad/.test(navigator.userAgent) ? 'iPad' : /Android/.test(navigator.userAgent) ? 'Android' : 'Computer';
   const b64 = b => btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
